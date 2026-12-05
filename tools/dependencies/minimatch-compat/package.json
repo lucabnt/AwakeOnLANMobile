@@ -5,6 +5,6 @@
   "license": "GPL-3.0-only",
   "main": "index.cjs",
   "dependencies": {
-    "minimatch-modern": "npm:minimatch@11.0.3"
+    "minimatch-modern": "npm:minimatch@11.0.10"
   }
 }

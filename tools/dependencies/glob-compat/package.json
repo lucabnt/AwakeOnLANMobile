@@ -1,0 +1,10 @@
+{
+  "name": "@awakeonlan/glob-compat",
+  "version": "1.0.0",
+  "private": true,
+  "license": "GPL-3.0-only",
+  "main": "index.cjs",
+  "dependencies": {
+    "glob-modern": "npm:glob@14.0.7"
+  }
+}

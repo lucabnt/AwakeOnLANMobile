@@ -2,15 +2,18 @@
 
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { test } = require('node:test');
+const { promisify } = require('node:util');
 
 test('installs the reviewed local replacements rather than the vulnerable packages', () => {
   for (const [name, replacement] of [
     ['minimatch', '@awakeonlan/minimatch-compat'],
     ['image-size', '@awakeonlan/image-size-compat'],
     ['deepmerge', '@awakeonlan/deepmerge-hardened'],
+    ['glob', '@awakeonlan/glob-compat'],
   ]) {
     const metadata = JSON.parse(
       fs.readFileSync(path.join('node_modules', name, 'package.json'), 'utf8'),
@@ -171,4 +174,73 @@ test('updated XML parser preserves Android manifest attributes used by the CLI',
   );
   assert.equal(main?.['@_android:name'], '.MainActivity');
   assert.equal(main?.['@_android:exported'], 'true');
+});
+
+function globFixture(t, name) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), name));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const file of [
+    'src/b.ts',
+    'src/a.js',
+    'src/a.fb.js',
+    'src/.hidden/c.tsx',
+    'src/skip/d.ts',
+  ]) {
+    fs.mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    fs.writeFileSync(path.join(root, file), '');
+  }
+  return root;
+}
+
+test('glob keeps the glob 7 callback, sync, and hasMagic APIs used by Jest, rimraf, and codegen', async t => {
+  const glob = require('glob');
+  const root = globFixture(t, 'awakeonlan-glob-');
+  const options = {
+    cwd: root,
+    nodir: true,
+    dot: true,
+    ignore: ['src/skip/**'],
+  };
+  const expected = ['src/.hidden/c.tsx', 'src/a.fb.js', 'src/a.js', 'src/b.ts'];
+  // test-exclude promisifies the callable export; Jest and codegen use sync.
+  assert.deepEqual(
+    await promisify(glob)('**/*.{js,ts,tsx}', options),
+    expected,
+  );
+  assert.deepEqual(glob.sync('**/*.{js,ts,tsx}', options), expected);
+  assert.deepEqual(
+    glob.sync(`${root.replace(/\\/g, '/')}/src/*{,.fb}.{js,ts,tsx}`, {
+      nodir: true,
+    }),
+    ['a.fb.js', 'a.js', 'b.ts'].map(file =>
+      path.join(root, 'src', file).replace(/\\/g, '/'),
+    ),
+  );
+  // Jest passes native absolute paths; glob 7 returned forward slashes.
+  assert.deepEqual(glob.sync(`${path.join(root, 'src', 'a')}.*`), [
+    path.join(root, 'src', 'a.fb.js').replace(/\\/g, '/'),
+    path.join(root, 'src', 'a.js').replace(/\\/g, '/'),
+  ]);
+  assert.deepEqual(glob.sync('./src/*.ts', { cwd: root }), ['./src/b.ts']);
+  assert.deepEqual(glob.sync('none/*.ts', { cwd: root, nonull: true }), [
+    'none/*.ts',
+  ]);
+  assert.equal(glob.hasMagic('src/*.ts'), true);
+  assert.equal(glob.hasMagic(path.join(root, 'src', 'b.ts')), false);
+  // rimraf 3 resolves magic patterns through glob(pattern, options, callback).
+  await promisify(require('rimraf'))(path.join(root, 'src', '*.js'));
+  assert.deepEqual(glob.sync('src/*', { cwd: root, nodir: true }), [
+    'src/b.ts',
+  ]);
+});
+
+test('glob honours root-anchored ignore patterns when the root contains braces', t => {
+  // GHSA-c6wh-w8c3-cv3g: glob <= 14.0.5 brace-expanded the root while
+  // composing an absolute ignore pattern and silently dropped the exclusion.
+  const glob = require('glob');
+  const root = globFixture(t, 'awakeonlan-glob-{a,b}-');
+  assert.deepEqual(
+    glob.sync('src/**/*.ts', { cwd: root, root, ignore: ['/src/skip/**'] }),
+    ['src/b.ts'],
+  );
 });
