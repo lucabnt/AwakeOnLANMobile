@@ -50,7 +50,8 @@
     "typescript": "5.0.4",
     "minimatch": "file:./tools/dependencies/minimatch-compat",
     "image-size": "file:./tools/dependencies/image-size-compat",
-    "deepmerge": "file:./tools/dependencies/deepmerge-hardened"
+    "deepmerge": "file:./tools/dependencies/deepmerge-hardened",
+    "glob": "file:./tools/dependencies/glob-compat"
   },
   "engines": {
     "node": ">=22.13.0",
@@ -58,9 +59,10 @@
   },
   "overrides": {
     "deepmerge": "$deepmerge",
-    "fast-xml-parser": "5.12.0",
+    "fast-xml-parser": "5.12.1",
     "minimatch": "$minimatch",
-    "image-size": "$image-size"
+    "image-size": "$image-size",
+    "glob": "$glob"
   },
   "packageManager": "npm@11.17.0"
 }
