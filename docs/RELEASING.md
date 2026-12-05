@@ -1,93 +1,92 @@
-# Releasing AwakeOnLANMobile
+# Releasing
 
-The maintained branch and default branch of **lucabnt/AwakeOnLANMobile** is `main`. This is the fork; the upstream repository is nellogan/AwakeOnLANMobile. The existing `master` branch is preserved. No pull request to upstream is needed to publish this fork.
+How the maintainer builds, signs and publishes a version. The repository is `lucabnt/AwakeOnLANMobile`, branch `main`.
 
-## Current candidate: 1.2.0-rc.4
+## Rules
 
-The working version is `1.2.0-rc.4` (base versionCode `100203`; ABI codes
-`10020301`-`10020304`). The published RC1, RC2 and RC3 releases are immutable.
-This candidate unifies the wake sender, retries Wi-Fi rules when their window
-opens and speeds up Ping scans.
+- Every published build has a new version and higher version codes. Never replace an existing tag or release file, and never rename an old APK as a new version: the version is inside the APK.
+- Always sign with the same maintainer key, otherwise users cannot update. Expected certificate SHA-256:
+  `b28b8a226b2e27771f5ba5a276ed16b5235c1b3d764a802bc68610e69e284fe9`
+- Keystore, passwords and APKs never go into Git.
+- Release candidates (`-rc.N`) are published as **prerelease**; only stable versions become *latest*.
 
-See [RC4 notes](releases/v1.2.0-rc.4.md). The
-[RC3 APK preparation guide](releases/v1.2.0-rc.3-apk-preparation.it.md) applies
-with `rc.4` and the codes above.
-The GitHub release is a **draft** until signed artifacts and checks are ready.
+## 1. Set the version
 
-1. Build the draft's target commit using JDK 17 and Android Studio's signed APK
-   wizard, reusing the maintainer certificate from RC3.
-2. Verify all four APK signatures, embedded version/codes and 16 KiB alignment.
-3. Stage verified signed files as `awakeonlanmobile-<abi>-1.2.0-rc.4.apk` in
-   `release-artifacts/1.2.0-rc.4/signed/`, then generate `SHA256SUMS.txt`.
-4. Test updating RC3 without uninstalling, then run the wake routing checks in
-   the RC4 notes. Upload the four signed APKs and checksums to the RC4 draft.
-5. Publish only when ready, as a prerelease, keeping stable/latest unchanged.
+Update the version in three places:
 
-Do not rename RC3 binaries as RC4 or overwrite existing release assets. Hardware
-validation limits from RC2 still apply. A subsequent distributed build needs base
-versionCode `100204` or higher. Never replace an existing version tag.
+| File | Field |
+|---|---|
+| `package.json` and `package-lock.json` | `version`, e.g. `1.2.0-rc.4` |
+| `android/app/build.gradle` | `versionName` (same text) and `versionCode` |
 
-## Historical release: 1.1.0
+`versionCode` is the base code; it must be higher than the last published one (`100203` for 1.2.0-rc.4). The build turns it into one code per architecture: base × 100 + 1 (`armeabi-v7a`), 2 (`arm64-v8a`), 3 (`x86`), 4 (`x86_64`). For example `100203` → `10020301`…`10020304`.
 
-Use tag **v1.1.0**, display version **1.1.0**, and base Android versionCode **100100**. ABI-specific codes are 10010001 (ARMv7), 10010002 (ARM64), 10010003 (x86), and 10010004 (x86_64). This is a minor feature release relative to 1.0.2; no 2.0 version is needed.
+Write the release notes in `docs/releases/v<version>.md` (for example `docs/releases/v1.2.0-rc.4.md`). They are for users: what changed and known limits, no build instructions. The automated workflow below reads this exact file name.
 
-Release APKs must match the latest application source, including the header safe-area fix, broadcast fallback, Wake toast and repository links in App Info. Rebuild and sign again after any application-source change; documentation-only changes do not require a rebuild. App Info links directly to the repository, independently of branch names. Reuse the maintainer signing certificate for updates and verify signatures, ZIP alignment and payload identity before distribution.
+Merge to `main` and wait for CI to pass.
 
-Distribution package: `release-artifacts/1.1.0/signed/` (ignored by Git).
+## 2. Build and sign
 
-## 1. Final phone check
+From a clean checkout of the release commit, with JDK 17:
 
-Install the signed `awakeonlanmobile-arm64-v8a-1.1.0.apk` on Pixel 9. Reuse the existing signing key to update the existing test installation without uninstalling. Verify header/menu in both themes, Wake, widget/tile, save/edit, and backup restore. Status requires the actual PC IP in Status IP when Wake targets broadcast. Packet submission does not prove successful boot.
+1. Open `android/` in Android Studio.
+2. **Build → Generate Signed App Bundle / APK → APK**, choose the existing maintainer keystore and alias, variant **release**.
+3. Wait for *BUILD SUCCESSFUL* and use **Locate** to find the four APKs (usually in `android/app/release/`).
 
-If application code changes, rebuild and sign again using Android Studio → Generate Signed App Bundle / APK → APK → existing maintainer keystore → release. Keep keys and passwords outside Git. Re-verify every APK using Android SDK `apksigner verify --verbose --print-certs` and `zipalign -c -P 16 4`. Rename `-unsigned` only after signature validation. Recompute checksums after signing and final renaming.
+Do not run other builds on the project at the same time: on Windows a locked file can make the build fail.
 
-## 2. Commit and push release documentation
+Alternatively set `RELEASE_STORE_FILE`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` and run `./gradlew assembleRelease` in `android/`; the APKs go to `android/app/build/outputs/apk/release/`.
 
-Only source/config/docs belong in Git. Do not commit APKs, build directories, Android Studio metadata, private signing keys or SDK paths. The Gradle wrapper and package-lock.json do belong in Git.
+## 3. Verify each APK
 
-Review the prepared changes, then run from the repository root:
+The tools are in the Android SDK folder `build-tools/35.0.0/`:
 
-```sh
-git diff --check
-git diff --stat
-git add README.md docs/RELEASING.md docs/technical-notes.md docs/releases/v1.1.0.md .github/workflows/CI.yml .github/workflows/CD.yml
-git commit -m "chore: align main branch references and prepare v1.1.0 release"
-git push origin main
+```powershell
+apksigner.bat verify --verbose --print-certs "file.apk"
+aapt.exe dump badging "file.apk"
+zipalign.exe -c -P 16 4 "file.apk"
 ```
 
-The local branch already tracks origin/main. The branch rename and default-branch update are complete; the commands above publish only the remaining documentation/workflow changes. Do not force-push. Wait for CI on main and resolve any failure before publishing.
+Check for each file: valid signature with the certificate above, `versionName` and the architecture's `versionCode`, package `com.awakeonlanmobile`, 16 KiB alignment.
 
-## 3. Create the GitHub release
+Android Studio may leave `-unsigned` in the name of a signed file. After verifying, copy the four files to a folder outside Git (for example `release-artifacts/<version>/signed/`) named `awakeonlanmobile-<abi>-<version>.apk`, with `<abi>` = `armeabi-v7a`, `arm64-v8a`, `x86`, `x86_64`.
 
-Open https://github.com/lucabnt/AwakeOnLANMobile/releases/new .
+## 4. Checksums
 
-- Tag: **v1.1.0**, create a new tag.
-- Target: **main**, at the final pushed release commit.
-- Title: **v1.1.0 — Widgets, encrypted backups and refreshed design**.
-- Description: copy `docs/releases/v1.1.0.md` (omit its first heading if used as the release title).
-- Attach the four signed APKs and `SHA256SUMS.txt` from `release-artifacts/1.1.0/signed/`.
-- Select latest release for the tested stable release; leave pre-release unchecked.
-- Save as draft, review filenames/notes, then Publish release.
+In the folder that contains only the four final APKs:
 
-GitHub creates the source ZIP/tarball automatically. Do not attach unsigned APKs, private keys, passwords or the full local build folder. Never reuse an existing tag for different binaries; a subsequent published fix needs a new version/code/tag.
-
-Alternatively, after committing and pushing main, create and push an annotated tag locally:
-
-```sh
-git tag -a v1.1.0 -m "AwakeOnLANMobile v1.1.0"
-git push origin v1.1.0
+```powershell
+Get-ChildItem -File -Filter '*.apk' | Sort-Object Name | ForEach-Object {
+    '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+} | Set-Content -LiteralPath 'SHA256SUMS.txt' -Encoding ascii
 ```
 
-Then select that existing tag in the release form. Choose either tag-creation method; do not repeat it if v1.1.0 already exists. No tag or release has been created during this preparation.
+## 5. Test on a phone
 
-## Optional GitHub Actions build
+Install over the previous published version **without uninstalling**: devices and automations must still be there. Then check Wake from the list, widget and tile, the features changed in this version, and both themes.
 
-CD is manual-only (`workflow_dispatch`), accepts an existing version tag, checks the package version and creates a draft only. It does not run automatically on tag push. The manual Android Studio package is sufficient; no GitHub signing secrets are needed for manual publication.
+## 6. Publish
 
-Only use the automated workflow after configuring the production environment secrets RELEASE_STORE_FILE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS and RELEASE_KEY_PASSWORD with the **same signing certificate**. Select the release tag as workflow input. Do not create a competing manual release with the same tag while that workflow runs.
+1. On GitHub, **Releases → Draft a new release**. Tag `v<version>` on the release commit of `main`; title `v<version> — <short summary>`; description from the release notes.
+2. Attach the four signed APKs and `SHA256SUMS.txt`. Nothing else.
+3. Tick **Set as a pre-release** for release candidates. Save as draft, check names and checksums, then publish.
 
-## Contributors
+### Optional: automated build
 
-GitHub's repository contributor list uses the default branch, now main. Commits authored with lucabnt's GitHub noreply address remain attributed; statistics may take time to refresh. Profile contribution squares have separate fork eligibility rules.
+The **Prepare signed release draft** workflow (`.github/workflows/CD.yml`) runs only by hand. Give it an existing tag equal to `v` + `package.json` version. It runs the checks, builds signed APKs, computes checksums and creates a **draft** release with `docs/releases/<tag>.md` as text.
 
-References: [GitHub branch renaming](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-branches-in-your-repository/renaming-a-branch), [GitHub releases](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository), [Android app signing](https://developer.android.com/studio/publish/app-signing).
+It needs the `production` environment secrets `RELEASE_STORE_FILE_BASE64` (the keystore in base64), `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD`, using the same maintainer key. Do not also create a manual release for the same tag.
+
+## Before a stable 1.2.0
+
+The release candidates were tested on an Android 15 emulator only. Before publishing a stable version, check on real phones:
+
+- a real PC wakes from app, widget, tile and automation;
+- wake routing with Wi-Fi without internet plus mobile data, and with a VPN (capture the packet on the LAN);
+- scheduled rules with the screen off for a long time (Doze), with exact-alarm permission granted, denied and revoked;
+- after reboot, app update, force-stop, and on a phone with aggressive battery saving;
+- Wi-Fi rules in the background;
+- MacroDroid on a real phone;
+- backup from one phone to another;
+- IP recovery by MAC on Android 7–9;
+- older Android versions (7, 8, 10, 12, 14).

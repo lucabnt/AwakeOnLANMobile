@@ -1,44 +1,71 @@
-# Automations (1.2.0 release candidate)
+# Automations
+
+An automation (a "rule") wakes a saved PC without you tapping anything: at a set time, when the phone connects to a Wi-Fi network, or when another app such as MacroDroid asks for it.
+
+The phone must have been unlocked at least once since it was turned on. After that, rules also run with the screen locked and the app closed.
 
 ## Create a rule
 
-The **+** in Device List floats at the bottom right, above the tab bar. It adds a saved PC; it does not create an automation. The list has extra bottom space so the button does not cover the last device's controls.
+Open **Automation → Add automation**. Setup has three steps; **Back**, **Continue** and **Cancel** are always available.
 
-Open **Automation → Add automation**. Setup has three steps, with **Back**, **Continue** and **Cancel** available throughout:
+1. **Device:** choose the PC. **Add a device** creates a new one and returns here.
+2. **When:** choose the trigger.
+   - **Every week**: chosen days at a time (`HH:MM`, phone's local time).
+   - **Just once**: a date (`YYYY-MM-DD`) and a time.
+   - **Wi-Fi connection**: when the phone connects to a named network. See [Wi-Fi rules](#wi-fi-rules).
+   - **From another app**: an event sent by MacroDroid. See [MacroDroid](#macrodroid).
 
-1. **Device:** choose the PC to wake. The name is optional; a blank name becomes “Wake [device]”. **Add a device** opens the existing form and returns to the same step with the new PC selected.
-2. **When:** choose **Every week**, **Just once** or **From another app**. Schedules use the phone's local time (`HH:MM`) and one-time dates use `YYYY-MM-DD`. Weekly days are selectable chips. Choose **On time** for exact-alarm access or **Flexible** for delivery Android may delay. The permission action appears here when needed.
-3. **Review:** check the device and schedule, choose whether to enable the rule, optionally enable notifications, then **Save automation**. **Advanced options** contains day/hour filters, late tolerance and minimum interval; a basic schedule does not require opening it.
+   For time-based rules choose **On time** (needs the *Alarms & reminders* permission; the button to grant it appears here) or **Flexible** (no permission, but Android may delay it a lot, especially with the screen off).
+3. **Review:** check, choose whether to enable the rule, optionally turn on result notifications, then **Save automation**.
 
-For a first test, choose **Just once** with a time a few minutes in the future. For a workday routine, choose **Every week**, select Monday–Friday and enter `08:30`. Neither saving nor advancing through setup sends a test wake.
+Examples: for a first test, **Just once** a few minutes from now. For workdays, **Every week**, Monday–Friday, `08:30`. Setting up a rule never sends a wake.
 
-Optional filters restrict permitted days and/or a time window. Supply both window limits, or leave both empty. A window such as 22:00–06:00 spans midnight and belongs to its starting day: Monday allows Monday evening and Tuesday before 06:00. Filters do not create additional triggers. The minimum interval between attempts is per rule, defaults to 60 seconds and can be set from 1 to 86,400 seconds.
+### Advanced options
 
-**Enabling a rule also turns on Automatic wakes.** Saving a new enabled automation, or switching an existing rule from off to on, resumes the main switch in the same protected save. Other enabled rules resume too; the review step explains this before saving. Paused schedules resume with future occurrences, without replaying missed times. Saving a disabled rule leaves the main switch unchanged. Editing an already-enabled rule without changing its activation preserves a deliberate global pause. Both switches still need to be on for a rule to run, and the main switch remains available to pause everything.
+Optional, in the Review step:
 
-Enabling execution permits packet submission with the phone locked after the first unlock following a reboot. No automation runs before that first unlock. The manual Wake button, widget and Quick Settings behavior remain available independently of automation permissions.
+- **Days and time window:** the rule only runs on these days and hours. A window like 22:00–06:00 crosses midnight and belongs to the day it starts. Fill both ends or neither.
+- **Required Wi-Fi SSID:** the rule only runs when the phone is on this network. Works with any trigger.
+- **Late tolerance** (5–1,440 minutes; default 5 for On time, 60 for Flexible): a scheduled wake that arrives later than this is skipped, not sent.
+- **Minimum interval** (1–86,400 seconds, default 60): the shortest time between two wakes from the same rule.
 
-Rule cards show the target PC, when the rule runs, its next wake or pause reason, and its last attempt in plain language. **Edit** changes the rule. **More → Test wake now** asks for confirmation and performs a real submission, honoring both switches, filters and minimum interval. **More** also contains connection setup for external events and deletion. **Recent activity** shows the latest 100 attempts; **Refresh** or pulling down reloads current state. **How to use** opens a short in-app explanation.
+## Turn rules on and off
 
-Packet submission is distinct from verified PC startup. Optional result notifications are off by default and require notification permission on Android 13+; refusing them does not disable rules. Native result codes remain unchanged internally, while the UI displays readable labels such as “Wake packet sent” or “Skipped: too soon after the previous attempt”.
+There are two switches: one per rule, and **Automatic wakes** for all rules. A rule runs only when both are on.
 
-## Scheduled rules and permissions
+Enabling a rule also turns on **Automatic wakes**, and with it every other enabled rule; the Review step warns about this. Use **Automatic wakes** to pause everything at once. Missed times are not replayed when you resume.
 
-On-time schedules use exact Android AlarmManager alarms. On Android 12+, allow this app in **Alarms & reminders** using **Allow alarms**. Missing/revoked access suspends these rules; it does not silently change them to flexible ones. The main page shows an alarm warning only when enabled scheduled rules need that permission. Reopen the app after changing system settings to view the current status. Flexible rules use inexact alarms and do not need that special access. Android may delay them substantially, especially in Doze: there is no guaranteed delivery window.
+## Follow what happened
 
-Late tolerance is visible and editable (5–1,440 minutes; exact default 5, flexible default 60). An occurrence delivered after its tolerance is recorded as skipped. There is no catch-up wake when connectivity returns. Delivery does not imply that the network is usable. Reboot/package replacement restores alarms after unlock. Clock/timezone changes recompute future local occurrences. A nonexistent daylight-saving time is skipped; a repeated civil time is consumed once. A consumed civil occurrence is retained across rule edits and clock changes. Edit the date/time for a new one-time occurrence.
+Each rule card shows its PC, when it runs, the next wake or why it is paused, and the last attempt.
 
-No JavaScript timer or permanent foreground service powers schedules. Receivers use a bounded partial wake lock for their short operation. The app requests Internet, boot delivery, wake-lock and exact-alarm capabilities; notification permission is optional. No location, nearby-device or Wi-Fi permission is needed in this release. Wi-Fi triggers and SSID filters belong to the next release.
+- **Edit** changes the rule.
+- **More → Test wake now** sends a real wake after asking for confirmation. It respects switches, filters and minimum interval.
+- **More** also holds the MacroDroid connection and **Delete**.
+- **Recent activity** lists the last 100 attempts. Pull down or tap **Refresh** to update.
+- **How to use** shows a short explanation in the app.
 
-Force-stopping the app prevents Android from delivering automation events/alarms until the app is reopened. Removing it from recents, killing its process, force-stop and reboot are different cases. Vendor battery policies and VPN/network routing need hardware validation; the app never deliberately binds around a VPN.
+"Wake packet sent" means the packet left the phone, not that the PC started. Result notifications are off by default; on Android 13+ they need the notification permission.
 
-## MacroDroid: first integration selected for validation
+## Wi-Fi rules
 
-MacroDroid was selected because its documented **Send Intent** action supports an explicit broadcast with string extras. No HTTP listener, cloud endpoint or additional automation plugin is required. On 3 November 2026, an actual MacroDroid 6.0.11 macro was configured through its UI and validated on a Pixel 9 emulator running Android 15 / API 35: Screen Off → Send Intent → AwakeOnLANMobile receiver → verified UDP magic packet. Dynamic event IDs, duplicate suppression, global pause/resume, revoked credentials and reconnection with a new token passed. This validates that configuration; physical-phone battery policies, prolonged Doze and real PC startup remain separate checks. See the [reproducible acceptance record](macrodroid-validation.it.md). Compatibility with other automation apps is not claimed.
+Enter the exact network name (SSID): capitals and spaces count, at most 32 bytes.
 
-1. Create a rule with **From another app**, save and enable it, then choose **More → Connect MacroDroid**. Connection setup is separate from choosing a schedule.
-2. In MacroDroid, select the desired trigger and add **Send Intent**.
-3. Set these fields:
+Android only tells apps the network name if location is allowed:
+
+- grant **precise location** and keep location services on;
+- for rules that must work with the app closed, set location to **Allow all the time** in the app's Android settings (the Review step links there).
+
+If the name cannot be read, or does not match, nothing is sent. The app never records your position.
+
+To avoid repeated wakes, reconnecting to the same network within 5 minutes (or within the rule's minimum interval, if longer) does not trigger again. If the phone connects outside the allowed days or hours, the rule tries again when the window opens, as long as the phone is still on the same network.
+
+## MacroDroid
+
+[MacroDroid](https://www.macrodroid.com/) is an Android automation app. It can wake your PC through this app on any MacroDroid trigger (for example leaving work, an alarm, a button). Tested with MacroDroid 6.0.11 on Android 15; other automation apps are not tested.
+
+1. Create a rule with **From another app**, save it enabled, then tap **More → Connect MacroDroid**. The app shows a **rule ID** and a private **token**.
+2. In MacroDroid, create a macro with your trigger and add the action **Send Intent** with:
 
 | Field | Value |
 |---|---|
@@ -46,42 +73,41 @@ MacroDroid was selected because its documented **Send Intent** action supports a
 | Action | `com.awakeonlanmobile.AUTOMATION_EVENT` |
 | Package | `com.awakeonlanmobile` |
 | Class | `com.awakeonlanmobile.AutomationEventReceiver` |
-| String extra `rule_id` | Value shown for the selected rule |
-| String extra `token` | Private token shown for the selected rule |
-| String extra `event_id` | A unique ID for this occurrence, e.g. a persistent counter with a macro-specific prefix |
+| Extra `rule_id` (String) | the rule ID shown by the app |
+| Extra `token` (String) | the token shown by the app |
+| Extra `event_id` (String) | a new value for each event, e.g. `desk-{system_time_ms}` |
 
-Select **String** in the type selector below each of the three extras. Leave Category as **None**, Data and MIME type empty, and Flags as `0` for this configuration. A simple dynamic ID tested in MacroDroid 6.0.11 is `desk-{system_time_ms}`: MacroDroid substitutes the current Unix time in milliseconds. Use a distinct prefix for each macro. This example is suitable for occasional events without retries; simultaneous events within the same millisecond or a clock adjustment can collide. For reliable event identity and retries, increment a persistent counter once for each originating event, retain that ID, and reuse it for retries instead of evaluating a new timestamp.
+Leave Category as None, Data and MIME type empty, Flags `0`. Set the type of all three extras to **String**.
 
-Use letters, numbers, `_`, `.`, `:` or `-` for an event ID (1–128 characters). A retry of the same event must reuse its ID. A new event needs a new ID. Avoid a fixed event ID and avoid timestamps with spaces/slashes. When different rules target the same device for the same originating event, use the same event ID to suppress duplicate sends across those rules.
+About `event_id`:
 
-The token is a 256-bit random capability, not a PC password. Only share it with the intended local automation app. Knowing a rule ID alone is insufficient. The receiver accepts no MAC, destination, port or WOL password override: it reloads the current saved device. **Replace connection token** asks for confirmation, then invalidates the old capability immediately. Disabling/deleting the rule also revokes it; re-enabling creates a new token. Closing/backgrounding connection details hides the token. Do not put it in logs, screenshots, shared macros or version control.
+- It lets the app ignore the same event if it arrives twice. Use 1–128 characters: letters, digits, `_ . : -`.
+- Each new event needs a new value. `{system_time_ms}` (the current time in milliseconds) does this automatically; use a different prefix for each macro.
+- If MacroDroid retries the *same* event, it must reuse the same value. A fixed value means only the first event ever works.
 
-External admission is limited to two pending receiver operations, with per-rule cooldown and a persistent, device-scoped deduplication ledger holding the last 1,000 authenticated event identities across the app. Bursts can be dropped. This is a bounded deduplication window, not an indefinite replay-prevention protocol. History never stores token values or caller event text. No credential is exported in backups.
+About the token:
 
-An ordinary MacroDroid broadcast does not provide a delivery acknowledgement. The rule history is the app's source of submission results. An ordered broadcast caller may read result code `1` for `sent`, otherwise `0`, and a short result string (`rejected`, `disabled`, `duplicate`, `skipped: …`, `error: …`). Even `sent` only means UDP submission, not PC startup. A missing/busy response is not confirmation and must not trigger an automatic retry with a fresh event ID.
+- It works like a password for this rule only. Do not put it in screenshots, shared macros or logs.
+- **Replace connection token** invalidates the old one immediately. Disabling or deleting the rule also invalidates it; enabling it again creates a new one.
+- Tokens are not included in backups: after restoring, connect MacroDroid again.
 
-## Backup and interruption behavior
+MacroDroid gets no confirmation back; check **Recent activity** in the app. Apps that send an ordered broadcast receive result code `1` for sent and `0` otherwise, with a short text such as `rejected`, `disabled`, `duplicate` or `skipped: …`.
 
-Export uses the authenticated AWOLBK01 encryption envelope with a version-2 plaintext schema containing devices and rules. Imports remap both device and rule IDs, preserve existing entries and import all rules disabled. Restore requires explicit rule activation and fresh external integration credentials. System permissions, alarm instances, deduplication ledger and history are not portable. Device-only version-1 backups remain readable; unknown future schema versions are rejected before writes.
+## Limits
 
-The device and automation archives use separate Keystore-backed AES-GCM encryption. A write-ahead record in the encrypted automation archive completes a process-interrupted v2 import with the same generated IDs. It is recovered before automation execution or normal JS loading. Writes run on the shared device-storage queue. A missing device prevents sending even when linked-rule reconciliation could not be persisted.
+- Nothing runs before the first unlock after the phone starts.
+- If you **force-stop** the app from Android settings, Android delivers nothing until you open the app again.
+- Battery savers from some phone makers can delay or block rules; exclude the app from battery optimisation if wakes are missed.
+- A scheduled wake does not wait for the network. If there is no connection at that moment, the attempt fails and is not retried.
+- After a reboot, rules resume once the phone is unlocked. After a clock or time-zone change, future times are recalculated. A time that does not exist because of daylight saving is skipped; a time that occurs twice runs once.
 
-The engine durably claims an occurrence before sending UDP. A crash in the interval between that claim and completion can lose a wake or leave a `pending: delivery uncertain` result. It deliberately avoids replaying an uncertain send; UDP cannot guarantee exactly-once delivery or successful boot.
+## Troubleshooting
 
-## Status monitoring
-
-Device List refreshes on opening/resuming and after manual Wake. At most two native workers probe at once; probes within one session never overlap. Short refreshes last up to six seconds, post-wake sessions up to 60 seconds, with a two-second pause between probes. Two consecutive responses yield **Reachable**; two consecutive misses end a short refresh as **Not verified**. A timeout, cancellation or error never proves the PC is off. An invalid broadcast status address fails without probing. TCP connection refusal counts as a host response. Android's ICMP reachability can be filtered or unavailable; choose TCP when appropriate.
-
-The ICMP setting uses Android `InetAddress.isReachable`: it tries ICMP first and can fall back to TCP echo. A positive result therefore establishes reachability, not which protocol answered. Use the explicit TCP setting to check the configured service port. This fallback is documented in the [Android API reference](https://developer.android.com/reference/java/net/InetAddress#isReachable(int)).
-
-The row contains a fixed, one-line text indicator and **Status** opens details on request, including last completion time, retry or cancellation. No modal opens for probe results. Hiding the list, opening an editor or backgrounding the app cancels sessions; an outstanding socket probe can take up to 1.5 seconds to return. Background automations record submission results without starting this prolonged monitor.
-
-## Sources
-
-- [Android: schedule alarms](https://developer.android.com/develop/background-work/services/alarms)
-- [Android: AlarmManager reference](https://developer.android.com/reference/android/app/AlarmManager)
-- [MacroDroid: Send Intent](https://macrodroidforum.com/wiki/index.php/Action%3A_Send_Intent)
-
-See the [validation record](automation-validation.it.md) before treating this candidate as a stable release.
-
-A Wi-Fi connection first seen outside its allowed window is checked again by an Android alarm at the next opening. The phone must still be on the same connection. Without exact-alarm access Android can delay delivery. Repeated network callbacks while waiting create a single history entry for the same reason.
+| Problem | What to check |
+|---|---|
+| Rule card says paused | **Automatic wakes** is off, or an On time rule lacks the *Alarms & reminders* permission (tap **Allow alarms**). Reopen the app after changing Android settings. |
+| Scheduled wake arrived late or was skipped | Flexible rules can be delayed; use On time. A wake later than the late tolerance is skipped. Check battery optimisation. |
+| Wi-Fi rule never runs | Precise location granted, location services on, "Allow all the time" for background use; SSID typed exactly; allowed days/hours. |
+| MacroDroid: `rejected` | Wrong rule ID or token, or the token was replaced. Copy them again from **More → Connect MacroDroid**. |
+| MacroDroid: only the first event works | `event_id` is fixed. Use a value that changes, such as `desk-{system_time_ms}`. |
+| `Skipped: too soon after the previous attempt` | Minimum interval not elapsed. |
